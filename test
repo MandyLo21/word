@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>四上生字手寫練習（翰林第7–12課）</title>
+<style>
+:root{--paper:#f6faf5;--ink:#1d2b24;--green:#2f6b4f;--red:#d9534f;--yellow:#ffe27a}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:"BiauKai","DFKai-SB","TW-Kai",serif;font-size:20px}
+main{max-width:760px;margin:auto;padding:16px}
+h1{color:var(--green);font-size:1.6rem;margin:0 0 12px}
+button,select{font:inherit;padding:8px 14px;border:2px solid var(--green);border-radius:8px;background:#fff;color:var(--ink);cursor:pointer}
+button[aria-pressed=true]{background:var(--green);color:#fff}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0;align-items:center}
+#chars button{font-size:1.5rem;padding:4px 10px}
+#chars button.ok:not([aria-pressed=true]){background:var(--yellow)}
+#target{font-size:6rem;line-height:1.2;text-align:center;display:flex;justify-content:center;align-items:center}
+.zi{display:inline-flex;align-items:center;margin-right:.1em}
+.zy{display:inline-flex;align-items:center;width:1.6em;font-size:.34em;line-height:1.05;color:var(--red);letter-spacing:0;text-align:center}
+.zy i{display:block;font-style:normal;width:1em}.zy b{font-weight:400;width:.5em}
+#say{font-size:1.3rem;line-height:1.7}
+.pads{display:grid;grid-template-columns:2fr 1fr;gap:14px;align-items:start}
+.pad:nth-child(1){order:2}.pad:nth-child(2){order:1}.pad.word{order:3;display:flex;flex-direction:column}
+.word h2{order:-2}.word .ans{order:-1;color:var(--ink);font-size:2.6rem;letter-spacing:.2em}
+.pad h2{font-size:1.1rem;margin:0 0 4px;display:flex;justify-content:space-between;align-items:center}
+.pad h2 button{font-size:.9rem;padding:2px 10px}
+canvas{display:block;width:100%;background:#fff;border:3px solid var(--green);touch-action:none;cursor:crosshair}
+.ans{min-height:1.6em;color:var(--red);font-size:1.6rem;text-align:center}
+.word{grid-column:1/-1}
+@media(max-width:480px){.pads{grid-template-columns:1.4fr 1fr}}
+</style>
+</head>
+<body>
+<main>
+<h1>四年級上學期生字手寫練習</h1>
+<div class="row"><label for="lesson">選課次</label><select id="lesson"></select><button id="rand">隨機抽字</button></div>
+<div class="row" id="chars"></div>
+<div id="target" aria-live="polite"></div>
+<div class="pads">
+ <section class="pad"><h2>注音 <button data-clear="0">清除</button></h2><canvas width="200" height="400"></canvas><div class="ans"></div></section>
+ <section class="pad"><h2>部首 <button data-clear="1">清除</button></h2><canvas width="400" height="400"></canvas><div class="ans"></div></section>
+ <section class="pad word"><h2>造詞一 <button data-clear="2">清除</button></h2><canvas width="800" height="400"></canvas><div class="ans"></div></section>
+ <section class="pad word"><h2>造詞二 <button data-clear="3">清除</button></h2><canvas width="800" height="400"></canvas><div class="ans"></div></section>
+</div>
+<p id="say"></p>
+<div class="row">
+ <button id="prev">上一個字</button><button id="show">看答案</button><button id="good">我寫對了</button><button id="next">下一個字</button>
+</div>
+<p>造詞請看著上面的詞照著寫。注音和部首寫完，再按「看答案」對一對。</p>
+</main>
+<script>
+// 格式：字,注音,部首,造詞（要修改內容，改這裡就好）
+const DATA={
+"第七課 松鼠先生的麵包":"麵ㄇㄧㄢˋ麥麵包、麵粉|焦ㄐㄧㄠ火焦急、焦黑|揉ㄖㄡˊ手揉麵、揉合|批ㄆㄧ手一批、批發|爐ㄌㄨˊ火出爐、爐火|徵ㄓㄥ彳徵求、徵文|啟ㄑㄧˇ口啟事、啟發|禁ㄐㄧㄣ示不禁、禁不住|沾ㄓㄢ水沾水、沾濕|依ㄧ人依照、依靠|度ㄉㄨˋ广溫度、態度|滋ㄗ水滋味、滋養|必ㄅㄧˋ心必要、必須",
+"第八課 平凡的大俠":"俠ㄒㄧㄚˊ人大俠、俠客|頓ㄉㄨㄣˋ頁停頓、安頓|江ㄐㄧㄤ水江水、江河|鞋ㄒㄧㄝˊ革球鞋、鞋子|溼ㄕ水潮溼、溼答答|柱ㄓㄨˋ木柱子、支柱|止ㄓˇ止停止、禁止|措ㄘㄨㄛˋ手措施、舉措|撐ㄔㄥ手支撐、撐傘|概ㄍㄞˋ木大概、概念|折ㄓㄜˊ手折斷、打折|根ㄍㄣ木樹根、根本|脫ㄊㄨㄛ肉脫落、脫離|愣ㄌㄥˋ心發愣、愣住|帥ㄕㄨㄞˋ巾帥氣、帥哥",
+"第九課 王子折箭":"箭ㄐㄧㄢˋ竹弓箭、火箭|善ㄕㄢˋ口善良、善心|民ㄇㄧㄣˊ氏人民、民眾|爭ㄓㄥ爪戰爭、爭吵|復ㄈㄨˋ彳恢復、復原|祈ㄑㄧˊ示祈求、祈禱|惱ㄋㄠˇ心煩惱、懊惱|鬥ㄉㄡˋ鬥戰鬥、鬥志|博ㄅㄛˊ十博學、博士|弓ㄍㄨㄥ弓弓箭、弓形|欺ㄑㄧ欠欺負、欺騙|惡ㄜˋ心惡人、惡劣|懶ㄌㄢˇ心懶惰、懶散|晉ㄐㄧㄣˋ日晉國、晉升|盡ㄐㄧㄣˋ皿盡力、盡頭",
+"第十課 海中的熱帶雨林":"珊ㄕㄢ玉珊瑚、珊瑚礁|瑚ㄏㄨˊ玉珊瑚、紅珊瑚|礁ㄐㄧㄠ石礁石、暗礁|積ㄐㄧ禾累積、面積|存ㄘㄨㄣˊ子生存、保存|稱ㄔㄥ禾名稱、稱讚|株ㄓㄨ木植株、幼株|縫ㄈㄥˋ糸縫隙、裂縫|隙ㄒㄧˋ阜空隙、縫隙|繽ㄅㄧㄣ糸繽紛、五彩繽紛|紛ㄈㄣ糸紛紛、糾紛|捕ㄅㄨˇ手捕魚、捕捉|撈ㄌㄠ手打撈、撈魚|汙ㄨ水汙染、汙泥|藻ㄗㄠˇ艸海藻、藻類",
+"第十一課 美食島":"闊ㄎㄨㄛˋ門廣闊、開闊|鯊ㄕㄚ魚鯊魚、鯊魚肉|拼ㄆㄧㄣ手拼命、拼圖|虎ㄏㄨˇ虍老虎、虎口|鯨ㄐㄧㄥ魚鯨魚、鯨吞|叼ㄉㄧㄠ口叼走、叼著|餵ㄨㄟˋ食餵食、餵養|嘗ㄔㄤˊ口品嘗、嘗試|鮮ㄒㄧㄢ魚新鮮、鮮美|籠ㄌㄨㄥˊ竹籠子、牢籠|沉ㄔㄣˊ水沉沒、沉默|豚ㄊㄨㄣˊ豕海豚、河豚|鑽ㄗㄨㄢ金鑽研、鑽石|纏ㄔㄢˊ糸纏繞、纏住|潮ㄔㄠˊ水潮水、潮流",
+"第十二課 寧靜的音樂會":"寧ㄋㄧㄥˊ宀寧靜、安寧|譯ㄧˋ言翻譯、譯本|脣ㄔㄨㄣˊ肉嘴脣、脣舌|達ㄉㄚˊ辵到達、達成|愉ㄩˊ心愉快、愉悅|悅ㄩㄝˋ心喜悅、悅耳|章ㄓㄤ立樂章、文章|齊ㄑㄧˊ齊整齊、齊全|載ㄗㄞˋ車載客、記載|嘉ㄐㄧㄚ口嘉賓、嘉獎|賓ㄅㄧㄣ貝賓客、來賓|辦ㄅㄢˋ辛舉辦、辦法|優ㄧㄡ人優美、優秀|籟ㄌㄞˋ竹天籟、萬籟俱寂"};
+// 造詞注音
+const ZY={"麵包":["ㄇㄧㄢˋ","ㄅㄠ"],"麵粉":["ㄇㄧㄢˋ","ㄈㄣˇ"],"焦急":["ㄐㄧㄠ","ㄐㄧˊ"],"焦黑":["ㄐㄧㄠ","ㄏㄟ"],"揉麵":["ㄖㄡˊ","ㄇㄧㄢˋ"],"揉合":["ㄖㄡˊ","ㄏㄜˊ"],"一批":["ㄧ","ㄆㄧ"],"批發":["ㄆㄧ","ㄈㄚ"],"出爐":["ㄔㄨ","ㄌㄨˊ"],"爐火":["ㄌㄨˊ","ㄏㄨㄛˇ"],"徵求":["ㄓㄥ","ㄑㄧㄡˊ"],"徵文":["ㄓㄥ","ㄨㄣˊ"],"啟事":["ㄑㄧˇ","ㄕˋ"],"啟發":["ㄑㄧˇ","ㄈㄚ"],"不禁":["ㄅㄨˋ","ㄐㄧㄣ"],"禁不住":["ㄐㄧㄣ","ㄅㄨˋ","ㄓㄨˋ"],"沾水":["ㄓㄢ","ㄕㄨㄟˇ"],"沾濕":["ㄓㄢ","ㄕ"],"依照":["ㄧ","ㄓㄠˋ"],"依靠":["ㄧ","ㄎㄠˋ"],"溫度":["ㄨㄣ","ㄉㄨˋ"],"態度":["ㄊㄞˋ","ㄉㄨˋ"],"滋味":["ㄗ","ㄨㄟˋ"],"滋養":["ㄗ","ㄧㄤˇ"],"必要":["ㄅㄧˋ","ㄧㄠˋ"],"必須":["ㄅㄧˋ","ㄒㄩ"],"大俠":["ㄉㄚˋ","ㄒㄧㄚˊ"],"俠客":["ㄒㄧㄚˊ","ㄎㄜˋ"],"停頓":["ㄊㄧㄥˊ","ㄉㄨㄣˋ"],"安頓":["ㄢ","ㄉㄨㄣˋ"],"江水":["ㄐㄧㄤ","ㄕㄨㄟˇ"],"江河":["ㄐㄧㄤ","ㄏㄜˊ"],"球鞋":["ㄑㄧㄡˊ","ㄒㄧㄝˊ"],"鞋子":["ㄒㄧㄝˊ","ㄗ˙"],"潮溼":["ㄔㄠˊ","ㄕ"],"溼答答":["ㄕ","ㄉㄚ","ㄉㄚ"],"柱子":["ㄓㄨˋ","ㄗ˙"],"支柱":["ㄓ","ㄓㄨˋ"],"停止":["ㄊㄧㄥˊ","ㄓˇ"],"禁止":["ㄐㄧㄣˋ","ㄓˇ"],"措施":["ㄘㄨㄛˋ","ㄕ"],"舉措":["ㄐㄩˇ","ㄘㄨㄛˋ"],"支撐":["ㄓ","ㄔㄥ"],"撐傘":["ㄔㄥ","ㄙㄢˇ"],"大概":["ㄉㄚˋ","ㄍㄞˋ"],"概念":["ㄍㄞˋ","ㄋㄧㄢˋ"],"折斷":["ㄓㄜˊ","ㄉㄨㄢˋ"],"打折":["ㄉㄚˇ","ㄓㄜˊ"],"樹根":["ㄕㄨˋ","ㄍㄣ"],"根本":["ㄍㄣ","ㄅㄣˇ"],"脫落":["ㄊㄨㄛ","ㄌㄨㄛˋ"],"脫離":["ㄊㄨㄛ","ㄌㄧˊ"],"發愣":["ㄈㄚ","ㄌㄥˋ"],"愣住":["ㄌㄥˋ","ㄓㄨˋ"],"帥氣":["ㄕㄨㄞˋ","ㄑㄧˋ"],"帥哥":["ㄕㄨㄞˋ","ㄍㄜ"],"弓箭":["ㄍㄨㄥ","ㄐㄧㄢˋ"],"火箭":["ㄏㄨㄛˇ","ㄐㄧㄢˋ"],"善良":["ㄕㄢˋ","ㄌㄧㄤˊ"],"善心":["ㄕㄢˋ","ㄒㄧㄣ"],"人民":["ㄖㄣˊ","ㄇㄧㄣˊ"],"民眾":["ㄇㄧㄣˊ","ㄓㄨㄥˋ"],"戰爭":["ㄓㄢˋ","ㄓㄥ"],"爭吵":["ㄓㄥ","ㄔㄠˇ"],"恢復":["ㄏㄨㄟ","ㄈㄨˋ"],"復原":["ㄈㄨˋ","ㄩㄢˊ"],"祈求":["ㄑㄧˊ","ㄑㄧㄡˊ"],"祈禱":["ㄑㄧˊ","ㄉㄠˇ"],"煩惱":["ㄈㄢˊ","ㄋㄠˇ"],"懊惱":["ㄠˋ","ㄋㄠˇ"],"戰鬥":["ㄓㄢˋ","ㄉㄡˋ"],"鬥志":["ㄉㄡˋ","ㄓˋ"],"博學":["ㄅㄛˊ","ㄒㄩㄝˊ"],"博士":["ㄅㄛˊ","ㄕˋ"],"弓形":["ㄍㄨㄥ","ㄒㄧㄥˊ"],"欺負":["ㄑㄧ","ㄈㄨˋ"],"欺騙":["ㄑㄧ","ㄆㄧㄢˋ"],"惡人":["ㄜˋ","ㄖㄣˊ"],"惡劣":["ㄜˋ","ㄌㄧㄝˋ"],"懶惰":["ㄌㄢˇ","ㄉㄨㄛˋ"],"懶散":["ㄌㄢˇ","ㄙㄢˋ"],"晉國":["ㄐㄧㄣˋ","ㄍㄨㄛˊ"],"晉升":["ㄐㄧㄣˋ","ㄕㄥ"],"盡力":["ㄐㄧㄣˋ","ㄌㄧˋ"],"盡頭":["ㄐㄧㄣˋ","ㄊㄡˊ"],"珊瑚":["ㄕㄢ","ㄏㄨˊ"],"珊瑚礁":["ㄕㄢ","ㄏㄨˊ","ㄐㄧㄠ"],"紅珊瑚":["ㄏㄨㄥˊ","ㄕㄢ","ㄏㄨˊ"],"礁石":["ㄐㄧㄠ","ㄕˊ"],"暗礁":["ㄢˋ","ㄐㄧㄠ"],"累積":["ㄌㄟˇ","ㄐㄧ"],"面積":["ㄇㄧㄢˋ","ㄐㄧ"],"生存":["ㄕㄥ","ㄘㄨㄣˊ"],"保存":["ㄅㄠˇ","ㄘㄨㄣˊ"],"名稱":["ㄇㄧㄥˊ","ㄔㄥ"],"稱讚":["ㄔㄥ","ㄗㄢˋ"],"植株":["ㄓˊ","ㄓㄨ"],"幼株":["ㄧㄡˋ","ㄓㄨ"],"縫隙":["ㄈㄥˋ","ㄒㄧˋ"],"裂縫":["ㄌㄧㄝˋ","ㄈㄥˋ"],"空隙":["ㄎㄨㄥˋ","ㄒㄧˋ"],"繽紛":["ㄅㄧㄣ","ㄈㄣ"],"五彩繽紛":["ㄨˇ","ㄘㄞˇ","ㄅㄧㄣ","ㄈㄣ"],"紛紛":["ㄈㄣ","ㄈㄣ"],"糾紛":["ㄐㄧㄡ","ㄈㄣ"],"捕魚":["ㄅㄨˇ","ㄩˊ"],"捕捉":["ㄅㄨˇ","ㄓㄨㄛ"],"打撈":["ㄉㄚˇ","ㄌㄠ"],"撈魚":["ㄌㄠ","ㄩˊ"],"汙染":["ㄨ","ㄖㄢˇ"],"汙泥":["ㄨ","ㄋㄧˊ"],"海藻":["ㄏㄞˇ","ㄗㄠˇ"],"藻類":["ㄗㄠˇ","ㄌㄟˋ"],"廣闊":["ㄍㄨㄤˇ","ㄎㄨㄛˋ"],"開闊":["ㄎㄞ","ㄎㄨㄛˋ"],"鯊魚":["ㄕㄚ","ㄩˊ"],"鯊魚肉":["ㄕㄚ","ㄩˊ","ㄖㄡˋ"],"拼命":["ㄆㄧㄣ","ㄇㄧㄥˋ"],"拼圖":["ㄆㄧㄣ","ㄊㄨˊ"],"老虎":["ㄌㄠˇ","ㄏㄨˇ"],"虎口":["ㄏㄨˇ","ㄎㄡˇ"],"鯨魚":["ㄐㄧㄥ","ㄩˊ"],"鯨吞":["ㄐㄧㄥ","ㄊㄨㄣ"],"叼走":["ㄉㄧㄠ","ㄗㄡˇ"],"叼著":["ㄉㄧㄠ","ㄓㄜ˙"],"餵食":["ㄨㄟˋ","ㄕˊ"],"餵養":["ㄨㄟˋ","ㄧㄤˇ"],"品嘗":["ㄆㄧㄣˇ","ㄔㄤˊ"],"嘗試":["ㄔㄤˊ","ㄕˋ"],"新鮮":["ㄒㄧㄣ","ㄒㄧㄢ"],"鮮美":["ㄒㄧㄢ","ㄇㄟˇ"],"籠子":["ㄌㄨㄥˊ","ㄗ˙"],"牢籠":["ㄌㄠˊ","ㄌㄨㄥˊ"],"沉沒":["ㄔㄣˊ","ㄇㄟˊ"],"沉默":["ㄔㄣˊ","ㄇㄛˋ"],"海豚":["ㄏㄞˇ","ㄊㄨㄣˊ"],"河豚":["ㄏㄜˊ","ㄊㄨㄣˊ"],"鑽研":["ㄗㄨㄢ","ㄧㄢˊ"],"鑽石":["ㄗㄨㄢˋ","ㄕˊ"],"纏繞":["ㄔㄢˊ","ㄖㄠˋ"],"纏住":["ㄔㄢˊ","ㄓㄨˋ"],"潮水":["ㄔㄠˊ","ㄕㄨㄟˇ"],"潮流":["ㄔㄠˊ","ㄌㄧㄡˊ"],"寧靜":["ㄋㄧㄥˊ","ㄐㄧㄥˋ"],"安寧":["ㄢ","ㄋㄧㄥˊ"],"翻譯":["ㄈㄢ","ㄧˋ"],"譯本":["ㄧˋ","ㄅㄣˇ"],"嘴脣":["ㄗㄨㄟˇ","ㄔㄨㄣˊ"],"脣舌":["ㄔㄨㄣˊ","ㄕㄜˊ"],"到達":["ㄉㄠˋ","ㄉㄚˊ"],"達成":["ㄉㄚˊ","ㄔㄥˊ"],"愉快":["ㄩˊ","ㄎㄨㄞˋ"],"愉悅":["ㄩˊ","ㄩㄝˋ"],"喜悅":["ㄒㄧˇ","ㄩㄝˋ"],"悅耳":["ㄩㄝˋ","ㄦˇ"],"樂章":["ㄩㄝˋ","ㄓㄤ"],"文章":["ㄨㄣˊ","ㄓㄤ"],"整齊":["ㄓㄥˇ","ㄑㄧˊ"],"齊全":["ㄑㄧˊ","ㄑㄩㄢˊ"],"載客":["ㄗㄞˋ","ㄎㄜˋ"],"記載":["ㄐㄧˋ","ㄗㄞˇ"],"嘉賓":["ㄐㄧㄚ","ㄅㄧㄣ"],"嘉獎":["ㄐㄧㄚ","ㄐㄧㄤˇ"],"賓客":["ㄅㄧㄣ","ㄎㄜˋ"],"來賓":["ㄌㄞˊ","ㄅㄧㄣ"],"舉辦":["ㄐㄩˇ","ㄅㄢˋ"],"辦法":["ㄅㄢˋ","ㄈㄚˇ"],"優美":["ㄧㄡ","ㄇㄟˇ"],"優秀":["ㄧㄡ","ㄒㄧㄡˋ"],"天籟":["ㄊㄧㄢ","ㄌㄞˋ"],"萬籟俱寂":["ㄨㄢˋ","ㄌㄞˋ","ㄐㄩˋ","ㄐㄧˋ"]};
+// 造句（順序和上面的生字相同）
+const SAY=["早餐店用麵粉做麵包。","鍋子燒得焦黑，媽媽好焦急。","我把水和麵粉揉合，再慢慢揉麵。","老闆批發了一批文具。","麵包出爐了，爐火還很旺。","報社徵文，也徵求插圖。","看了這則啟事，我很受啟發。","看到小狗打滾，我不禁笑出來，再也禁不住了。","雨水沾濕了鞋子，褲管也沾水了。","依照地圖走，就不用依靠別人。","天氣溫度很高，他工作的態度還是很認真。","這碗湯很滋養，滋味也很好。","喝水是必要的，每天都必須記得。","俠客幫助弱小，是人人敬佩的大俠。","車子停頓一下，等大家安頓好才出發。","這條江水很長，是有名的江河。","我的球鞋破了，爸爸帶我買新鞋子。","衣服潮溼，頭髮也溼答答的。","這些柱子是屋頂重要的支柱。","這裡禁止玩球，請立刻停止。","學校的防滑措施是很好的舉措。","他一手撐傘，一手支撐著腳踏車。","我大概懂了這個概念。","樹枝折斷了，商店的雨傘也在打折。","樹根是大樹生長的根本。","蛇脫離舊皮，舊皮慢慢脫落。","他聽了愣住，站在原地發愣。","那位帥哥穿制服很帥氣。","戰士的弓箭像火箭一樣飛快。","他心地善良，常常發揮善心幫助人。","政府照顧人民，也聽民眾的意見。","不要為小事爭吵，大家都不喜歡戰爭。","休息幾天後，他的身體恢復，精神也復原了。","奶奶雙手合十祈禱，祈求全家平安。","忘了帶作業讓我很懊惱，也很煩惱。","他充滿鬥志，勇敢面對這場戰鬥。","這位博士很博學。","弓箭手拉開弓箭，彩虹也是美麗的弓形。","我們不可以欺騙或欺負同學。","惡人的行為很惡劣。","懶惰的人做事總是很懶散。","晉國的大臣立功後晉升了。","我盡力跑到了道路的盡頭。","潛水時，我看到珊瑚礁上有漂亮的珊瑚。","海底有紅珊瑚，也有其他顏色的珊瑚。","船要小心暗礁和礁石。","地上累積的落葉面積很大。","保存食物對生存很重要。","老師稱讚他記得每種植物的名稱。","這株幼株是新長出的植株。","牆上的裂縫形成一道縫隙。","小貓躲進櫃子的空隙和縫隙。","花園裡五彩繽紛，景色繽紛。","大家議論紛紛，想解決這場糾紛。","漁夫出海捕魚，捕捉了許多魚。","爺爺撈魚時，打撈起一個瓶子。","汙泥流進河裡，造成水汙染。","海藻是藻類的一種。","走出山洞，眼前是開闊又廣闊的草原。","水族館有鯊魚，我們不吃鯊魚肉。","弟弟拼命想完成這幅拼圖。","老虎張開虎口打哈欠。","鯨魚張大嘴巴鯨吞小魚。","小狗叼著球，一下就叼走了。","我學著餵養小鳥，按時餵食。","我嘗試新菜色，仔細品嘗。","這條新鮮的魚味道很鮮美。","鳥兒飛出籠子，不再困在牢籠裡。","看著夕陽沉沒，他沉默不語。","海豚很聰明，河豚會鼓起身體。","科學家鑽研鑽石的特性。","藤蔓纏繞樹幹，把小樹纏住了。","潮流像潮水一樣不停變化。","夜晚很寧靜，讓人感到安寧。","這本譯本是他翻譯的。","天冷時嘴脣很乾，脣舌也覺得渴。","到達山頂後，我們達成了目標。","今天大家很愉快，度過愉悅的一天。","悅耳的歌聲讓人心中喜悅。","這篇文章介紹一首樂章。","同學到齊了，服裝齊全又整齊。","日記記載著爸爸開車載客的故事。","校長嘉獎表現好的同學，嘉賓都鼓掌。","我們熱情歡迎來賓和賓客。","我們想出舉辦活動的好辦法。","她的琴聲優美，表現很優秀。","夜裡萬籟俱寂，聽不見任何天籟。"];
+const $=s=>document.querySelector(s), names=Object.keys(DATA);
+let list=[],i=0,shown=false,done={};
+try{done=JSON.parse(localStorage.getItem("done"))||{}}catch(e){}
+const pads=[...document.querySelectorAll("canvas")].map((c,n)=>{
+ const x=c.getContext("2d"),p={strokes:[]};
+ p.draw=()=>{
+  x.clearRect(0,0,c.width,c.height);
+  x.strokeStyle="#e8a5a2";x.lineWidth=2;x.setLineDash([10,8]);x.beginPath();
+  const cells=n>1?2:1,w=c.width/cells;
+  for(let k=0;k<cells;k++){x.moveTo(w*k+w/2,0);x.lineTo(w*k+w/2,c.height);if(k){x.moveTo(w*k,0);x.lineTo(w*k,c.height)}}
+  x.moveTo(0,c.height/2);x.lineTo(c.width,c.height/2);x.stroke();
+  x.setLineDash([]);x.strokeStyle="#1d2b24";x.lineWidth=9;x.lineCap=x.lineJoin="round";
+  p.strokes.forEach(s=>{x.beginPath();x.moveTo(...s[0]);s.forEach(q=>x.lineTo(...q));x.stroke()});
+ };
+ let cur,id;
+ const pos=e=>{const r=c.getBoundingClientRect();return[(e.clientX-r.left-3)*c.width/c.clientWidth,(e.clientY-r.top-3)*c.height/c.clientHeight]};
+ c.onpointerdown=e=>{if(cur)return;id=e.pointerId;c.setPointerCapture(id);cur=[pos(e)];p.strokes.push(cur);p.draw()};
+ c.onpointermove=e=>{if(cur&&e.pointerId===id){cur.push(pos(e));p.draw()}};
+ c.onpointerup=c.onpointercancel=e=>{if(e.pointerId===id)cur=null};
+ return p;
+});
+function parse(s){return s.split("|").map(t=>{const m=t.match(/^(.)([ㄅ-ㄩˊˇˋ˙]+)(.)(.+)$/);return{c:m[1],z:m[2],r:m[3],w:m[4]}})}
+// 一個國字，右邊直排注音
+function zi(c,z){
+ const el=(t,x)=>{const e=document.createElement(t);e.textContent=x;return e};
+ const box=el("span",""),y=el("span",""),col=el("span","");box.className="zi";y.className="zy";box.append(el("span",c),y);
+ if(z){const tone=z.match(/[ˊˇˋ]?$/)[0];col.append(...[...z.replace(tone,"")].map(x=>el("i",x)));y.append(col,el("b",tone))}
+ return box;
+}
+function answers(){
+ const d=list[i];
+ document.querySelectorAll(".ans").forEach((a,n)=>{if(n<2)a.textContent=shown?[d.z,d.r][n]:""});
+ $("#target").replaceChildren(zi(d.c,shown&&d.z));
+ document.querySelectorAll(".word .ans").forEach((a,n)=>{const w=d.w.split("、")[n];a.replaceChildren(...[...w].map((c,k)=>zi(c,shown&&ZY[w][k])))});
+ $("#say").textContent="造句："+SAY[Object.values(DATA).join("|").split("|").findIndex(t=>t[0]==d.c)];
+ $("#show").textContent=shown?"藏答案":"看答案";
+}
+function go(k){
+ i=(k+list.length)%list.length;shown=false;
+ pads.forEach(p=>{p.strokes=[];p.draw()});
+ [...$("#chars").children].forEach((b,n)=>{b.setAttribute("aria-pressed",n==i);b.classList.toggle("ok",!!done[list[n].c])});
+ answers();
+}
+function load(){
+ list=parse(DATA[$("#lesson").value]);
+ $("#chars").replaceChildren(...list.map((d,n)=>{const b=document.createElement("button");b.textContent=d.c;b.onclick=()=>go(n);return b}));
+ go(0);
+}
+names.forEach(n=>$("#lesson").add(new Option(n,n)));
+$("#lesson").onchange=load;
+$("#prev").onclick=()=>go(i-1);
+$("#next").onclick=()=>go(i+1);
+$("#rand").onclick=()=>go(i+1+Math.floor(Math.random()*(list.length-1)));
+$("#show").onclick=()=>{shown=!shown;answers()};
+$("#good").onclick=()=>{done[list[i].c]=1;try{localStorage.setItem("done",JSON.stringify(done))}catch(e){}go(i+1)};
+document.querySelectorAll("[data-clear]").forEach(b=>b.onclick=()=>{const p=pads[b.dataset.clear];p.strokes=[];p.draw()});
+load();
+</script>
+</body>
+</html>
